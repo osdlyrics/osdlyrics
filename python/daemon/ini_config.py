@@ -120,6 +120,15 @@ class IniConfig(dbus.service.Object):
         except (configparser.NoSectionError, configparser.NoOptionError):
             raise ValueNotExistError(key)
 
+    def get_string_list(self, key, default=None):
+        try:
+            return self.GetStringList(key)
+        except ValueNotExistError:
+            if default is None:
+                raise
+            self.SetStringList(key, default)
+            return default
+
     def _set_value(self, key, value, overwrite=True):
         section, name = self._split_key(key, True)
         if overwrite or not self._confparser.has_option(section, name):

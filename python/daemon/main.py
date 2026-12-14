@@ -52,14 +52,19 @@ class InvalidClientNameException(Exception):
 class MainApp(App):
     def __init__(self, ):
         super().__init__('Daemon', False)
-        self.request_bus_name(CONFIG_BUS_NAME, do_not_queue=True)
+        try:
+            self.request_bus_name(CONFIG_BUS_NAME, do_not_queue=True)
+        except dbus.NameExistsException:
+            logging.error('Cannot start daemon: %s is already in use. '
+                          'Retry after the config service exits.', CONFIG_BUS_NAME)
+            raise SystemExit(1) from None
         self._config_service = ini_config.IniConfig(self.connection)
         self._player = player.PlayerSupport(self.connection)
-        self._lyrics = lyrics.LyricsService(self.connection)
+        self._lyrics = lyrics.LyricsService(self.connection, self._config_service)
         self._connect_metadata_signal()
         self.request_bus_name(DAEMON_MPRIS2_NAME)
         self._daemon_object = DaemonObject(self)
-        self._lyricsource = lyricsource.LyricSource(self.connection)
+        self._lyricsource = lyricsource.LyricSource(self.connection, self._config_service)
         self._lyrics.set_current_metadata(Metadata.from_dict(
             self._player.current_player.Metadata))
 

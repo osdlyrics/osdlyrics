@@ -22,7 +22,6 @@ import logging
 
 import dbus
 
-import osdlyrics.config
 from osdlyrics.consts import (LYRIC_SOURCE_PLUGIN_INTERFACE,
                               LYRIC_SOURCE_PLUGIN_OBJECT_PATH_PREFIX)
 
@@ -54,7 +53,7 @@ class LyricSource(dbus.service.Object):
     """ Implement org.osdlyrics.LyricSource interface
     """
 
-    def __init__(self, conn):
+    def __init__(self, conn, config):
         super().__init__(conn=conn, object_path=LYRIC_SOURCE_OBJECT_PATH)
         self._sources = {}
         self._search_tasks = {}
@@ -62,7 +61,7 @@ class LyricSource(dbus.service.Object):
         self._download_tasks = {}
         self._n_download_tickets = 0
         self._detect_sources()
-        self._config = osdlyrics.config.Config(conn)
+        self._config = config
 
     def _detect_sources(self):
         for bus_name in map(str, self.connection.list_names()):

@@ -31,7 +31,6 @@ import dbus.service
 
 import osdlyrics
 from osdlyrics.app import App
-import osdlyrics.config
 import osdlyrics.lrc
 from osdlyrics.metadata import Metadata
 from osdlyrics.pattern import expand_file, expand_path
@@ -262,10 +261,10 @@ def update_lrc_offset(content, offset):
 
 class LyricsService(dbus.service.Object):
 
-    def __init__(self, conn):
+    def __init__(self, conn, config):
         super().__init__(conn=conn, object_path=LYRICS_OBJECT_PATH)
         self._db = lrcdb.LrcDb()
-        self._config = osdlyrics.config.Config(conn)
+        self._config = config
         self._metadata = Metadata()
 
     def find_lrc_from_db(self, metadata):
@@ -428,8 +427,9 @@ def doc_test():
 
 
 def test():
+    from ini_config import IniConfig
     app = App('Lyrics', False)
-    lyrics_service = LyricsService(app.connection)  # noqa: F841
+    lyrics_service = LyricsService(app.connection, IniConfig(app.connection))  # noqa: F841
     app.run()
 
 
