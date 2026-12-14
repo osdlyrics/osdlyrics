@@ -11,7 +11,7 @@ src/ol_app_info.c
 src/ol_scroll_window.c
 data/dialogs.glade
 data/osdlyrics.desktop.in
-lyricsources/megalobiz/megalobiz.py
-lyricsources/netease/netease.py
-lyricsources/netease_tr/netease_tr.py
-lyricsources/subtitles4songs/subtitles4songs.py
+python/lyricsources/megalobiz/megalobiz.py
+python/lyricsources/netease/netease.py
+python/lyricsources/netease_tr/netease_tr.py
+python/lyricsources/subtitles4songs/subtitles4songs.py

@@ -149,22 +149,22 @@ AC_CONFIG_FILES([
         src/Makefile
         src/tests/Makefile
         data/Makefile
-        daemon/Makefile
+        python/daemon/Makefile
         python/__init__.py
-        players/Makefile
-        players/mpris1/Makefile
-        players/mpris2/Makefile
-        players/http/Makefile
-        players/mpd/Makefile
+        python/players/Makefile
+        python/players/mpris1/Makefile
+        python/players/mpris2/Makefile
+        python/players/http/Makefile
+        python/players/mpd/Makefile
         python/Makefile
         python/dbusext/Makefile
-        lyricsources/Makefile
-        lyricsources/megalobiz/Makefile
-        lyricsources/netease/Makefile
-        lyricsources/netease_tr/Makefile
-        lyricsources/subtitles4songs/Makefile
-        lyricsources/lrclib/Makefile
-        tools/Makefile
+        python/lyricsources/Makefile
+        python/lyricsources/megalobiz/Makefile
+        python/lyricsources/netease/Makefile
+        python/lyricsources/netease_tr/Makefile
+        python/lyricsources/subtitles4songs/Makefile
+        python/lyricsources/lrclib/Makefile
+        python/tools/Makefile
 ])
 
 AC_OUTPUT
