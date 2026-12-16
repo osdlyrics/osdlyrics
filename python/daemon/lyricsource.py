@@ -186,11 +186,27 @@ class LyricSource(dbus.service.Object):
         if nextsource is None:
             status = STATUS_SUCCESS if not task['failure'] else STATUS_FAILURE
             self.SearchComplete(ticket, status, [])
-        else:
-            newticket = self._get_source_proxy(nextsource).Search(task['metadata'])
+            return
+
+        def on_reply(newticket):
+            if ticket not in self._search_tasks or nextsource not in self._sources:
+                return
             self._set_source_search(nextsource, newticket, ticket)
             task['ticket'] = newticket
             self.SearchStarted(ticket, nextsource, self._sources[nextsource]['name'])
+
+        def on_error(e):
+            logging.warning('Fail to search from %s: %s', nextsource, e)
+            if ticket not in self._search_tasks:
+                return
+            if task['failure'] is not False:
+                task['failure'] = True
+            task['sources'].pop(0)
+            self._do_search(ticket)
+
+        self._get_source_proxy(nextsource).Search(task['metadata'],
+                                                  reply_handler=on_reply,
+                                                  error_handler=on_error)
 
     @dbus.service.signal(dbus_interface=LYRIC_SOURCE_INTERFACE,
                          signature='iiaa{sv}')
@@ -233,26 +249,47 @@ class LyricSource(dbus.service.Object):
             return
         task = self._search_tasks[ticket]
         sourceticket = task['ticket']
+        if sourceticket is None or not task['sources']:
+            # The plugin has not replied with its ticket yet.
+            self.SearchComplete(ticket, STATUS_CANCELLED, [])
+            return
         sourceid = task['sources'][0]
-        self._get_source_proxy(sourceid).CancelSearch(sourceticket)
+        self._get_source_proxy(sourceid).CancelSearch(
+            sourceticket,
+            reply_handler=lambda: None,
+            error_handler=lambda e: logging.warning('Fail to cancel search: %s', e))
 
     @dbus.service.method(dbus_interface=LYRIC_SOURCE_INTERFACE,
                          in_signature='sv',
-                         out_signature='i')
-    def Download(self, source_id, downloaddata):
+                         out_signature='i',
+                         async_callbacks=('reply_cb', 'error_cb'))
+    def Download(self, source_id, downloaddata, reply_cb, error_cb):
         if source_id not in self._sources:
-            return -1
-        sourceticket = self._get_source_proxy(source_id).Download(downloaddata)
-        if sourceticket < 0:
-            return -1
-        self._n_download_tickets += 1
-        ticket = self._n_download_tickets
-        self._download_tasks[ticket] = {
-            'ticket': sourceticket,
-            'source': source_id,
-        }
-        self._set_source_download(source_id, sourceticket, ticket)
-        return ticket
+            reply_cb(-1)
+            return
+
+        # Reply to the caller only after the plugin replies, without blocking
+        # the daemon main loop meanwhile. See _do_search() for the reason.
+        def on_reply(sourceticket):
+            if sourceticket < 0 or source_id not in self._sources:
+                reply_cb(-1)
+                return
+            self._n_download_tickets += 1
+            ticket = self._n_download_tickets
+            self._download_tasks[ticket] = {
+                'ticket': sourceticket,
+                'source': source_id,
+            }
+            self._set_source_download(source_id, sourceticket, ticket)
+            reply_cb(ticket)
+
+        def on_error(e):
+            logging.warning('Fail to download from %s: %s', source_id, e)
+            error_cb(e)
+
+        self._get_source_proxy(source_id).Download(downloaddata,
+                                                   reply_handler=on_reply,
+                                                   error_handler=on_error)
 
     @dbus.service.method(dbus_interface=LYRIC_SOURCE_INTERFACE,
                          in_signature='i',
@@ -263,7 +300,10 @@ class LyricSource(dbus.service.Object):
         task = self._download_tasks[ticket]
         sourceticket = task['ticket']
         sourceid = task['source']
-        self._get_source_proxy(sourceid).CancelDownload(sourceticket)
+        self._get_source_proxy(sourceid).CancelDownload(
+            sourceticket,
+            reply_handler=lambda: None,
+            error_handler=lambda e: logging.warning('Fail to cancel download: %s', e))
 
     @dbus.service.method(dbus_interface=LYRIC_SOURCE_INTERFACE,
                          in_signature='',

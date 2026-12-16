@@ -93,6 +93,11 @@ ol_search_dialog_download_click (GtkWidget *widget,
     OlLyricSourceDownloadTask *task;
     task = ol_lyric_source_download (ol_app_get_lyric_source (),
                                      candidate);
+    if (task == NULL)
+    {
+      gtk_label_set_text (widgets.msg, _("Fail to download lyric"));
+      return TRUE;
+    }
     gtk_label_set_text (widgets.msg, _("Downloading..."));
     g_signal_connect (task,
                       "complete",
@@ -133,14 +138,22 @@ ol_search_dialog_search_click (GtkWidget *widget,
   search_task = ol_lyric_source_search (ol_app_get_lyric_source (),
                                         metadata,
                                         sourceids);
-  g_signal_connect (search_task,
-                    "complete",
-                    G_CALLBACK (ol_search_dialog_search_complete_cb),
-                    NULL);
-  g_signal_connect (search_task,
-                    "started",
-                    G_CALLBACK (ol_search_dialog_search_started_cb),
-                    NULL);
+  if (search_task != NULL)
+  {
+    g_signal_connect (search_task,
+                      "complete",
+                      G_CALLBACK (ol_search_dialog_search_complete_cb),
+                      NULL);
+    g_signal_connect (search_task,
+                      "started",
+                      G_CALLBACK (ol_search_dialog_search_started_cb),
+                      NULL);
+  }
+  else
+  {
+    gtk_widget_set_sensitive (GTK_WIDGET (widgets.list), TRUE);
+    gtk_label_set_text (widgets.msg, _(MSG_SEARCH_FAILURE));
+  }
   for (; sourceids; sourceids = g_list_delete_link (sourceids, sourceids))
   {
     g_free (sourceids->data);
