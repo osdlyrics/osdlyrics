@@ -17,7 +17,7 @@
 # along with OSD Lyrics.  If not, see <https://www.gnu.org/licenses/>.
 #
 
-SUBDIRS = dbusext
+SUBDIRS = dbusext daemon players lyricsources tools
 
 ol_PYTHON = \
 	app.py \
