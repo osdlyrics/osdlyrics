@@ -65,6 +65,7 @@ struct _OlPlayerPrivate
   GDBusProxy *mpris2_proxy;
   gboolean connected;
   OlMetadata *metadata;
+  gchar *track_id;
   enum OlPlayerStatus status;
   enum OlPlayerCaps caps;
   gchar *player_name;
@@ -338,6 +339,7 @@ ol_player_finalize (GObject *object)
     ol_metadata_free (private->metadata);
     private->metadata = NULL;
   }
+  g_free (private->track_id);
   if (private->player_name != NULL)
   {
     g_free (private->player_name);
@@ -701,6 +703,8 @@ ol_player_update_metadata (OlPlayer *player,
                            GVariant *value)
 {
   OlPlayerPrivate *priv = OL_PLAYER_GET_PRIVATE (player);
+  g_free (priv->track_id);
+  priv->track_id = NULL;
   if (!value)
     value = ol_player_get_property (priv->mpris2_proxy,
                                     "Metadata");
@@ -711,6 +715,8 @@ ol_player_update_metadata (OlPlayer *player,
   if (priv->metadata)
     ol_metadata_free (priv->metadata);
   priv->metadata = ol_metadata_new_from_variant (value);
+  if (!g_variant_lookup (value, "mpris:trackid", "o", &priv->track_id))
+    g_variant_lookup (value, "mpris:trackid", "s", &priv->track_id);
   g_signal_emit (player, signals[TRACK_CHANGED], 0);
   g_variant_unref (value);
   ol_timeline_set_time (priv->timeline, 0);
@@ -963,7 +969,7 @@ ol_player_seek (OlPlayer *player, guint64 pos_ms)
     return FALSE;
   g_dbus_proxy_call (private->mpris2_proxy,
                      "SetPosition",
-                     g_variant_new ("(x)", (gint64)pos_ms * 1000),
+                     g_variant_new ("(ox)", private->track_id, (gint64)pos_ms * 1000),
                      G_DBUS_CALL_FLAGS_NO_AUTO_START,
                      -1,        /* timeout_msec */
                      NULL,      /* cancellable */
