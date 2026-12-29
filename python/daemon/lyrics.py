@@ -18,6 +18,7 @@
 # along with OSD Lyrics.  If not, see <https://www.gnu.org/licenses/>.
 #
 
+import codecs
 import logging
 import os
 import os.path
@@ -98,6 +99,12 @@ def decode_by_charset(content):
     >>> decode_by_charset(u'\u4e2d\u6587'.encode('HZ-GB-2312'))
     '\u4e2d\u6587'
     """
+    if not content.isascii():
+        try:
+            return content.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            pass
+
     encoding = chardet.detect(content)['encoding']
     # Sometimes, the content is well encoded but the last few bytes. This is
     # common in the files downloaded by old versions of OSD Lyrics. In this
@@ -170,12 +177,12 @@ def _load_from_file(urlparts):
         return None
 
 
-def load_from_uri(uri):
-    # type: (Text) -> Optional[Text]
+def load_from_uri(uri, raw=False):
+    # type: (Text, bool) -> Union[Text, bytes, None]
     """
     Load the content of LRC file from given URI
 
-    If loaded, return the content. If failed, return None.
+    If loaded, return the content, undecoded if raw is True. If failed, return None.
     """
     URI_LOAD_HANDLERS = {
         'file': _load_from_file,
@@ -184,8 +191,8 @@ def load_from_uri(uri):
 
     url_parts = urllib.parse.urlparse(uri)
     content = URI_LOAD_HANDLERS[url_parts.scheme](url_parts)
-    if content is None:
-        return None
+    if content is None or raw:
+        return content
     content = decode_by_charset(content).replace('\0', '')
     return content
 
@@ -257,6 +264,18 @@ def update_lrc_offset(content, offset):
     return '%s%s%s' % (content[:search_result.start(2)],
                        offset,
                        content[search_result.end(2):])
+
+
+def update_raw_lrc_offset(content, offset):
+    # type: (bytes, int) -> bytes
+    """ Replace the offset without re-encoding the lyrics (except UTF-16) """
+    if content.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        content = content.decode('utf-16').encode('utf-8-sig')
+    if b'\0' in content.rstrip(b'\0'):
+        raise UnicodeError('Unsupported encoding')
+    bom = codecs.BOM_UTF8 if content.startswith(codecs.BOM_UTF8) else b''
+    text = content[len(bom):].decode('latin-1')
+    return bom + update_lrc_offset(text, offset).encode('latin-1')
 
 
 class LyricsService(dbus.service.Object):
@@ -362,10 +381,13 @@ class LyricsService(dbus.service.Object):
     def SetOffset(self, uri, offset_ms):
         if not is_valid_uri(uri):
             raise InvalidUriException(uri)
-        content = load_from_uri(uri)
+        content = load_from_uri(uri, raw=True)
         if content is None:
             raise CannotLoadLrcException(uri)
-        content = update_lrc_offset(content, offset_ms).encode('utf-8')
+        try:
+            content = update_raw_lrc_offset(content, offset_ms)
+        except UnicodeError:
+            raise CannotSaveLrcException(uri)
         if not save_to_uri(uri, content, True):
             raise CannotSaveLrcException(uri)
 
