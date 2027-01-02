@@ -154,7 +154,6 @@ AC_CONFIG_FILES([
         python/players/Makefile
         python/players/mpris1/Makefile
         python/players/mpris2/Makefile
-        python/players/http/Makefile
         python/players/mpd/Makefile
         python/Makefile
         python/dbusext/Makefile

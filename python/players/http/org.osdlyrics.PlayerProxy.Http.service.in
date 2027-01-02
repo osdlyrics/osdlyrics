@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=org.osdlyrics.PlayerProxy.Http
-Exec=@PYTHON@ @pkglibdir@/players/http/http-player.py
